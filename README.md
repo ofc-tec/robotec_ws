@@ -1,94 +1,81 @@
-# Robotec WS — Minimal Setup
+# Robotino ROS 2 Workspace
 
-This repository contains a minimal ROS 2 + Webots setup for Robotino.
+Minimal ROS 2 workspace for Robotino experiments with Webots simulation, vision services, navigation, and receptionist behavior-tree demos.
 
-----------------------------------------
+## Build
 
-Minimal Test
-
-1. Clone the repository
-
-cd ~/robotec_ws/src
-git clone https://github.com/ofc-tec/robotec_ws.git
-
-----------------------------------------
-
-2. Build
-
-cd ~/robotec_ws
+```bash
+cd ~/robotino_ros2_ws
 colcon build
-
-----------------------------------------
-
-3. Source
-
 source install/setup.bash
+```
 
-(Do this in every new terminal)
+Source the workspace in every new terminal:
 
-----------------------------------------
+```bash
+source ~/robotino_ros2_ws/install/setup.bash
+```
 
-4. Launch Robotino (Webots)
+## Webots Simulation
 
+Launch the basic Robotino Webots simulation:
+
+```bash
 ros2 launch robotino_webots robotino_min.launch.py
+```
 
-----------------------------------------
+This starts Webots, the Robotino controller, robot state publisher, and required static transforms.
 
-5. Run Vision Node
+## Vision Stack
 
-ros2 run vision vision_node_min --ros-args -p image_topic:=/kinect_sim/rgb/image_raw
+Run vision separately when the simulator or camera source is already running:
 
-----------------------------------------
+```bash
+ros2 launch robotino_webots vision.launch.py image_topic:=/image_raw depth_topic:=/kinect_sim/depth/image_raw depth_info_topic:=/kinect_sim/depth/camera_info
+```
 
-6. Send Test Command
+Useful services and nodes include:
 
+- `/yolo_detect` from `yolo_server`
+- `/face_recog` and `/face_train` from `face_recog_service_node`
+- `/pose_detect` from `pose_service_node`
+
+The `vision.launch.py` file does not start Webots by itself.
+
+## Full Robotino Launch
+
+For the combined simulated robot, navigation, vision, and audio stack:
+
+```bash
+ros2 launch robotino_webots robotino.launch.py image_topic:=/image_raw depth_topic:=/kinect_sim/depth/image_raw depth_info_topic:=/kinect_sim/depth/camera_info
+```
+
+## Receptionist Demo
+
+1. Start the simulator or full Robotino launch.
+2. Start a camera source if using a real USB camera:
+
+```bash
+ros2 run usb_cam usb_cam_node_exe
+```
+
+3. Start the behavior tree:
+
+```bash
+ros2 launch robotino_bts bt_task.launch.py
+```
+
+## Quick Checks
+
+Check velocity command wiring:
+
+```bash
 ros2 topic pub -1 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z: 0.0}}"
+```
 
-----------------------------------------
+Inspect available topics:
 
-Expected Behavior
+```bash
+ros2 topic list
+```
 
-- Webots launches Robotino
-- Vision window shows camera feed
-- /cmd_vel accepts commands
-
-----------------------------------------
-
-Notes
-
-- If nothing moves:
-  ros2 topic info /cmd_vel
-
-- If image does not appear:
-  ros2 topic list
-
-----------------------------------------
-
-Goal
-
-Minimal pipeline test:
-
-Sensors → Vision → ROS2 → Control
-
-
-
-
-----------------------------------------
-RUNNING RECEPTIONIST ROBOCUP
-----------------------------------------
-1. Run simulation (webots no arm)
-
-2. Decide real kinect ( launch) or simulated kinect
-   
-    $ ros2 run usb_cam usb_cam_node_exe
-
-   Lets use usb cam first to debug face and pose recognition services.
-
-   $ ros2 launch robotino_webots robotino.launch.py   image_topic:=/image_raw   depth_topic:=/kinect_sim/depth/image_raw   depth_info_topic:=/kinect_sim/depth/camera_info
-  
-5.   Run The Behavior Tree.
-    $ ros2 launch robotino_bts bt_task.launch.py
-
-    [https://www.youtube.com/watch?v=1_ZTDujCDog](url)
-    
-   

@@ -65,7 +65,14 @@ class FaceRecogServiceNode(Node):
         self.declare_parameter("debug_topic", "/vision/face_recog_debug_image")
         self.declare_parameter("db_dir", str(Path.home() / ".ros" / "face_db"))
         self.declare_parameter("distance_threshold", 0.95)
-        self.declare_parameter("model_path", "yolov8n-face-lindevs.pt")
+        default_model_path = (
+            Path(get_package_share_directory("vision"))
+            / "config"
+            / "yolov8n-face-lindevs.pt"
+        )
+
+        self.declare_parameter("model_path", str(default_model_path))
+        #self.declare_parameter("model_path", "yolov8n-face-lindevs.pt")
         self.declare_parameter("min_confidence", 0.50)
 
         self.image_topic = self.get_parameter("image_topic").value
@@ -73,7 +80,8 @@ class FaceRecogServiceNode(Node):
         self.db_dir = Path(self.get_parameter("db_dir").value)
         self.distance_threshold = float(self.get_parameter("distance_threshold").value)
         self.min_confidence = float(self.get_parameter("min_confidence").value)
-        self.model_path = resolve_model_path(str(self.get_parameter("model_path").value))
+        self.model_path = str(self.get_parameter("model_path").value)
+        #self.model_path = resolve_model_path(str(self.get_parameter("model_path").value))
 
         self.get_logger().info(f"[FACE] image_topic: {self.image_topic}")
         self.get_logger().info(f"[FACE] debug_topic: {self.debug_topic}")
