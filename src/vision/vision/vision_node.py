@@ -109,7 +109,7 @@ class VisionNode(Node):
         cv2.namedWindow('vision', cv2.WINDOW_NORMAL)
         cv2.namedWindow('debug_image', cv2.WINDOW_NORMAL)
 
-        self.get_logger().info("[vision] Keys: q=quit, y=YOLO, s=segment point cloud")
+        self.get_logger().info("[vision] Keys: q=quit, y=YOLO, p=YOLO pose, s=segment point cloud")
 
     # ======================================
     # MAIN RGB CALLBACK
@@ -161,36 +161,36 @@ class VisionNode(Node):
         #     face_call.add_done_callback(self.handle_face_response)
 
         # Trigger POSE once when pressing 'p'
-        # if key == ord('p') and not self.pose_call_in_flight:
-        #     self.get_logger().info("[vision] Calling POSE service...")
-        #     self.pose_call_in_flight = True
-        #
-        #     req = PoseDetect.Request()
-        #     req.name_request = []
-        #     req.min_confidence = 0.3
-        #     req.want_3d = True
-        #     req.publish_debug = True
-        #
-        #     future = self.pose_client.call_async(req)
-        #
-        #     def _pose_done(fut):
-        #         self.pose_call_in_flight = False
-        #         try:
-        #             resp = fut.result()
-        #         except Exception as e:
-        #             self.get_logger().error(f"[vision] POSE service call failed: {e}")
-        #             return
-        #
-        #         if not resp.success:
-        #             self.get_logger().warn(f"[vision] POSE failed: {resp.status}")
-        #             return
-        #
-        #         self.get_logger().info(
-        #             f"[vision] POSE returned {resp.num_people} people "
-        #             f"(3D={'yes' if resp.used_3d else 'no'})"
-        #         )
-        #
-        #     future.add_done_callback(_pose_done)
+        if key == ord('p') and not self.pose_call_in_flight:
+            self.get_logger().info("[vision] Calling POSE service...")
+            self.pose_call_in_flight = True
+
+            req = PoseDetect.Request()
+            req.name_request = []
+            req.min_confidence = 0.3
+            req.want_3d = True
+            req.publish_debug = True
+
+            future = self.pose_client.call_async(req)
+
+            def _pose_done(fut):
+                self.pose_call_in_flight = False
+                try:
+                    resp = fut.result()
+                except Exception as e:
+                    self.get_logger().error(f"[vision] POSE service call failed: {e}")
+                    return
+
+                if not resp.success:
+                    self.get_logger().warn(f"[vision] POSE failed: {resp.status}")
+                    return
+
+                self.get_logger().info(
+                    f"[vision] POSE returned {resp.num_people} people "
+                    f"(3D={'yes' if resp.used_3d else 'no'})"
+                )
+
+            future.add_done_callback(_pose_done)
 
     # ======================================
     # YOLO SERVICE RESPONSE
