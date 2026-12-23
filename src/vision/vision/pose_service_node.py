@@ -21,8 +21,39 @@ from robotino_interfaces.srv import PoseDetect
 
 from cv_bridge import CvBridge
 from ultralytics import YOLO
+from ultralytics.utils.metrics import OKS_SIGMA, kpt_iou
 
 import numpy as np
+
+
+def suppress_duplicate_poses(result, threshold):
+    """Greedy COCO OKS suppression on joints visible in both detections."""
+    if threshold <= 0 or result.keypoints is None or len(result.keypoints) < 2:
+        return result
+
+    joints = result.keypoints.data.detach().float().cpu()
+    visible = (joints[..., 2] >= 0.3) & (joints[..., :2] > 0).all(dim=-1)
+    area = result.boxes.xywh[:, 2:].detach().float().cpu().prod(dim=1)
+    # Prefer a well-supported full skeleton over a high-scoring partial box.
+    support = (joints[..., 2] * visible).sum(dim=1)
+    scores = support * result.boxes.conf.detach().cpu()
+    keep = []
+    for i in scores.argsort(descending=True).tolist():
+        for j in keep:
+            shared = visible[i] & visible[j]
+            # A few facial landmarks alone cannot establish a duplicate.
+            if shared.sum() < 4 or shared[5:].sum() < 2:
+                continue
+            # kpt_iou masks only its first argument. Match only common joints.
+            reference = joints[j:j+1].clone()
+            reference[..., 2] = shared
+            scale = (area[i] * area[j]).sqrt().reshape(1)
+            oks = kpt_iou(reference, joints[i:i+1], scale, OKS_SIGMA)
+            if oks.item() >= threshold:
+                break
+        else:
+            keep.append(i)
+    return result[sorted(keep)]
 
 
 class PoseServiceNode(Node):
@@ -36,6 +67,10 @@ class PoseServiceNode(Node):
         self.declare_parameter("depth_topic", "/kinect/depth/image_raw")
         self.declare_parameter("depth_info_topic", "/kinect/depth/camera_info")
         self.declare_parameter("model_path", "yolo11n-pose.pt")
+
+        self.declare_parameter("confidence_threshold", 0.50)
+        self.declare_parameter("iou_threshold", 0.45)
+        self.declare_parameter("oks_threshold", 0.75)  # 0 disables pose suppression
 
         image_topic = self.get_parameter("image_topic").value
         depth_topic = self.get_parameter("depth_topic").value
@@ -136,8 +171,17 @@ class PoseServiceNode(Node):
             Z = None
 
         # ---------- Run pose ----------
-        results = self.model(frame, verbose=False)
-        result = results[0]
+        results = self.model(
+            frame,
+            conf=self.get_parameter("confidence_threshold").value,
+            iou=self.get_parameter("iou_threshold").value,
+            verbose=False,
+        )
+        raw = results[0]
+        result = suppress_duplicate_poses(raw, self.get_parameter("oks_threshold").value)
+        self.get_logger().info(
+            f"[POSE] YOLO detections: {len(raw)}, after OKS: {len(result)}"
+        )
 
         if result.keypoints is None:
             response.success = True
@@ -183,7 +227,7 @@ class PoseServiceNode(Node):
 
         # ---------- Debug image ----------
         if request.publish_debug:
-            dbg = result.plot()
+            dbg = result.plot(boxes=False)
             dbg_msg = self.bridge.cv2_to_imgmsg(dbg, encoding="bgr8")
             dbg_msg.header = self.latest_image_msg.header
             self.debug_pub.publish(dbg_msg)

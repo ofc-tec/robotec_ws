@@ -107,7 +107,7 @@ class VisionNode(Node):
 
         # --- OpenCV windows ---
         cv2.namedWindow('vision', cv2.WINDOW_NORMAL)
-        cv2.namedWindow('debug_image', cv2.WINDOW_NORMAL)
+        cv2.namedWindow('Results', cv2.WINDOW_NORMAL)
 
         self.get_logger().info("[vision] Keys: q=quit, y=YOLO, p=YOLO pose, s=segment point cloud")
 
@@ -338,11 +338,11 @@ class VisionNode(Node):
         self.latest_debug_source = source
 
         try:
-            cv2.setWindowTitle('debug_image', f'debug_image ({source})')
+            cv2.setWindowTitle('Results', f'Results ({source})')
         except Exception:
             pass
 
-        cv2.imshow('debug_image', self.latest_debug_cv)
+        cv2.imshow('Results', self.latest_debug_cv)
         cv2.waitKey(1)
 
     # ======================================
